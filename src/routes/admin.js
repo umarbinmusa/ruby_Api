@@ -3,6 +3,8 @@ import { z } from 'zod';
 import { User, Task, Transaction, MiningSession, Announcement, Withdrawal, Settings, getSettings } from '../models/index.js';
 import { auth, requireAdmin, wrap, validate } from '../middleware/index.js';
 import { credit } from '../services/index.js';
+import { broadcast, isBroadcasting } from '../services/notify.js';
+import { esc } from '../bot/telegramApi.js';
 
 const r = Router();
 r.use(auth, requireAdmin);
@@ -40,7 +42,18 @@ r.put('/settings', validate(settingsBody), wrap(async (req, res) => res.json(awa
 r.get('/transactions', wrap(async (req, res) => res.json(await Transaction.find().sort({ createdAt: -1 }).limit(100).populate('user', 'username email'))));
 
 r.get('/announcements', wrap(async (req, res) => res.json(await Announcement.find().sort({ createdAt: -1 }))));
-r.post('/announcements', validate(z.object({ title: z.string().min(2).max(120), body: z.string().max(1000).optional() })), wrap(async (req, res) => res.status(201).json(await Announcement.create(req.body))));
+const annBody = z.object({ title: z.string().min(2).max(120), body: z.string().max(1000), active: z.boolean() });
+r.post('/announcements', validate(annBody.partial({ body: true, active: true })), wrap(async (req, res) => res.status(201).json(await Announcement.create(req.body))));
+r.put('/announcements/:id', validate(annBody.partial()), wrap(async (req, res) => res.json(await Announcement.findByIdAndUpdate(req.params.id, req.body, { new: true }))));
+// Sends an announcement to every user who linked Telegram (throttled; runs in the background)
+r.post('/announcements/:id/broadcast', wrap(async (req, res) => {
+  if (!process.env.TELEGRAM_BOT_TOKEN) return res.status(400).json({ error: 'Telegram bot is not configured on the server' });
+  if (isBroadcasting()) return res.status(409).json({ error: 'A broadcast is already running' });
+  const a = await Announcement.findById(req.params.id);
+  if (!a) return res.status(404).json({ error: 'Announcement not found' });
+  res.json({ started: true });
+  broadcast(`📢 <b>${esc(a.title)}</b>\n${esc(a.body || '')}`).then((r) => console.log('Announcement broadcast finished', r)).catch(console.error);
+}));
 r.delete('/announcements/:id', wrap(async (req, res) => { await Announcement.findByIdAndDelete(req.params.id); res.json({ ok: true }); }));
 
 r.get('/withdrawals', wrap(async (req, res) => res.json(await Withdrawal.find().sort({ createdAt: -1 }).limit(100).populate('user', 'username email'))));

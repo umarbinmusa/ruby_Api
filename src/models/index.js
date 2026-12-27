@@ -21,6 +21,9 @@ const userSchema = new Schema({
   tapDay: String,
   tapsToday: { type: Number, default: 0 },
   walletAddress: String,
+  telegramUsername: String,
+  telegramLinkedAt: Date,
+  telegramBlocked: { type: Boolean, default: false },
 }, { timestamps: true });
 
 const sessionSchema = new Schema({
@@ -30,7 +33,9 @@ const sessionSchema = new Schema({
   reward: { type: Number, required: true },
   status: { type: String, enum: ['active', 'claimed'], default: 'active' },
   claimedAt: Date,
+  notified: { type: Boolean, default: false },
 });
+sessionSchema.index({ status: 1, endsAt: 1 });
 // Only one active session per user (anti-cheat, enforced by the database)
 sessionSchema.index({ user: 1 }, { unique: true, partialFilterExpression: { status: 'active' } });
 
@@ -81,7 +86,15 @@ const withdrawalSchema = new Schema({
   status: { type: String, enum: ['pending', 'approved', 'rejected'], default: 'pending' },
 }, { timestamps: true });
 
+// One-time codes that link a logged-in website account to a Telegram account (stored hashed, expire via TTL index)
+const linkCodeSchema = new Schema({
+  user: ref('User'),
+  codeHash: { type: String, unique: true },
+  expiresAt: { type: Date, index: { expireAfterSeconds: 0 } },
+});
+
 export const User = model('User', userSchema);
+export const LinkCode = model('LinkCode', linkCodeSchema);
 export const MiningSession = model('MiningSession', sessionSchema);
 export const Transaction = model('Transaction', txSchema);
 export const Task = model('Task', taskSchema);

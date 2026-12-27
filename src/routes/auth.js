@@ -32,6 +32,6 @@ r.post('/telegram', validate(z.object({ initData: z.string().max(4000), ref: z.s
 
 r.get('/me', auth, (req, res) => {
   const u = req.user;
-  res.json({ id: u._id, username: u.username, firstName: u.firstName, role: u.role, balance: u.balance, totalEarned: u.totalEarned, referralCode: u.referralCode, referralCount: u.referralCount, streak: u.streak, lastDailyAt: u.lastDailyAt });
+  res.json({ id: u._id, username: u.username, firstName: u.firstName, role: u.role, balance: u.balance, totalEarned: u.totalEarned, referralCode: u.referralCode, referralCount: u.referralCount, streak: u.streak, lastDailyAt: u.lastDailyAt, telegramLinked: !!u.telegramId, hasEmail: !!u.email });
 });
 export default r;
