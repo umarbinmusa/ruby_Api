@@ -25,6 +25,7 @@ export async function linkTelegram(userId, tg) {
     if (!empty) return 'taken';
     const released = await User.updateOne({ _id: owner._id, telegramId, balance: 0, totalEarned: 0 }, { $unset: { telegramId: '' } });
     if (released.matchedCount === 0) return 'taken';
+    if (owner.referredBy) await User.updateOne({ _id: owner.referredBy, referralCount: { $gt: 0 } }, { $inc: { referralCount: -1 } });
   }
   try {
     const r = await User.updateOne(

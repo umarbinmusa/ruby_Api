@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { User } from '../models/index.js';
 import { validate, wrap, signToken, auth } from '../middleware/index.js';
 import { verifyInitData, createUser } from '../services/index.js';
+import { takePendingReferral } from '../services/referral.js';
 
 const r = Router();
 const creds = z.object({ email: z.string().email().max(120), password: z.string().min(8).max(100) });
@@ -25,7 +26,11 @@ r.post('/telegram', validate(z.object({ initData: z.string().max(4000), ref: z.s
   const tg = verifyInitData(req.body.initData, process.env.TELEGRAM_BOT_TOKEN);
   if (!tg) return res.status(401).json({ error: 'Telegram verification failed' });
   let user = await User.findOne({ telegramId: String(tg.id) });
-  if (!user) user = await createUser({ telegramId: String(tg.id), firstName: tg.first_name, username: tg.username || tg.first_name }, req.body.ref);
+  if (!user) {
+    // Referral comes from the bot's /start payload (server-side record); the browser value is only a fallback, and createUser validates either
+    const ref = (await takePendingReferral(tg.id)) || req.body.ref;
+    user = await createUser({ telegramId: String(tg.id), firstName: tg.first_name, username: tg.username || tg.first_name }, ref);
+  }
   if (user.status !== 'active') return res.status(403).json({ error: 'Account banned' });
   res.json({ token: signToken(user) });
 }));

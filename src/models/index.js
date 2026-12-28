@@ -13,7 +13,7 @@ const userSchema = new Schema({
   balance: { type: Number, default: 0, min: 0 },
   totalEarned: { type: Number, default: 0 },
   referralCode: { type: String, unique: true, index: true },
-  referredBy: ref('User'),
+  referredBy: { ...ref('User'), immutable: true }, // set once at registration, never changeable
   referralPaid: { type: Boolean, default: false },
   referralCount: { type: Number, default: 0 },
   lastDailyAt: Date,
@@ -93,7 +93,15 @@ const linkCodeSchema = new Schema({
   expiresAt: { type: Date, index: { expireAfterSeconds: 0 } },
 });
 
+// Referral code captured from the bot's /start payload (a Telegram-signed update), waiting for the user to open the app
+const pendingReferralSchema = new Schema({
+  telegramId: { type: String, unique: true },
+  code: String,
+  expiresAt: { type: Date, index: { expireAfterSeconds: 0 } },
+});
+
 export const User = model('User', userSchema);
+export const PendingReferral = model('PendingReferral', pendingReferralSchema);
 export const LinkCode = model('LinkCode', linkCodeSchema);
 export const MiningSession = model('MiningSession', sessionSchema);
 export const Transaction = model('Transaction', txSchema);

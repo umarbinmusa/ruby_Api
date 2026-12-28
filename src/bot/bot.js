@@ -1,6 +1,7 @@
 import { User, MiningSession, Task, TaskCompletion, LinkCode, getSettings } from '../models/index.js';
 import { sendTelegram, esc, getBotUsername, appBase, openAppButton } from './telegramApi.js';
 import { hashCode, linkTelegram } from '../services/telegramLink.js';
+import { recordPendingReferral } from '../services/referral.js';
 
 const fmt = (n) => Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 });
 const reply = (m, text, extra) => sendTelegram(m.chat.id, text, extra);
@@ -41,7 +42,13 @@ const commands = {
     await User.updateOne({ telegramId: String(m.from.id) }, { telegramBlocked: false });
     if (/^link_/i.test(arg)) return linkWithCode(m, arg.slice(5));
     const ref = arg.replace(/[^A-Za-z0-9]/g, '').slice(0, 16);
-    await reply(m, 'Welcome to <b>RUBY</b> – Mine. Earn. Grow.\nTap the button below to open the app. Send /help to see all commands.', openAppButton(`/tg${ref ? `?ref=${ref}` : ''}`));
+    const status = ref ? await recordPendingReferral(m.from, ref) : null;
+    const note = {
+      saved: "\n🎁 You were invited by a friend. Open the app to join through their link.",
+      existing: "\nYou already have a RUBY account, so referral links can't be applied.",
+      self: "\nYou can't use your own referral link.",
+    }[status] || '';
+    await reply(m, `Welcome to <b>RUBY</b> – Mine. Earn. Grow.${note}\nTap the button below to open the app. Send /help to see all commands.`, openAppButton(status === 'saved' ? `/?ref=${ref}` : ''));
   },
 
   async link(m, arg) { return linkWithCode(m, arg); },
@@ -76,8 +83,7 @@ const commands = {
     const bot = await getBotUsername();
     const st = await getSettings();
     const lines = [`👥 <b>Your referrals:</b> ${u.referralCount}`, `Earn ${fmt(st.referralReward)} RUBY when a friend you invite completes their first mining claim.`, ''];
-    if (bot) lines.push(`Telegram link:\nhttps://t.me/${bot}?start=${u.referralCode}`);
-    if (appBase()) lines.push(`Website link:\n${appBase()}/login?ref=${u.referralCode}`);
+    if (bot) lines.push(`Your invite link:\nhttps://t.me/${bot}?start=${u.referralCode}`);
     await reply(m, lines.join('\n'), openAppButton('/referrals'));
   },
 

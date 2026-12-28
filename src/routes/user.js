@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { Task, TaskCompletion, User, Announcement, Withdrawal, getSettings } from '../models/index.js';
 import { auth, wrap, validate } from '../middleware/index.js';
 import { credit, debit } from '../services/index.js';
+import { getBotUsername } from '../bot/telegramApi.js';
 
 export const tasks = Router();
 tasks.use(auth);
@@ -31,7 +32,8 @@ tasks.post('/:id/complete', wrap(async (req, res) => {
 export const referrals = Router();
 referrals.get('/', auth, wrap(async (req, res) => {
   const friends = await User.find({ referredBy: req.user._id }).select('username firstName createdAt referralPaid').sort({ createdAt: -1 }).limit(50);
-  res.json({ code: req.user.referralCode, count: req.user.referralCount, reward: (await getSettings()).referralReward, friends });
+  const bot = await getBotUsername();
+  res.json({ code: req.user.referralCode, count: req.user.referralCount, reward: (await getSettings()).referralReward, friends, telegramLink: bot ? `https://t.me/${bot}?start=${req.user.referralCode}` : null });
 }));
 
 export const leaderboard = Router();

@@ -43,7 +43,7 @@ export function verifyInitData(initData, botToken, maxAgeSec = 86400) {
 // Creates a user and links the referrer (only at creation, never changeable later).
 export async function createUser(fields, refCode) {
   let referredBy;
-  if (refCode) referredBy = (await User.findOne({ referralCode: refCode }).select('_id'))?._id;
+  if (refCode && typeof refCode === 'string') referredBy = (await User.findOne({ referralCode: refCode }).select('_id telegramId'))?._id;
   const user = await User.create({ ...fields, referralCode: newReferralCode(), referredBy });
   if (referredBy) {
     await User.updateOne({ _id: referredBy }, { $inc: { referralCount: 1 } });
